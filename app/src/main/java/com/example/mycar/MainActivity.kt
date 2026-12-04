@@ -89,13 +89,13 @@ class MainActivity : AppCompatActivity() {
                 // prompt can outlive the connection (the phone was locked, or the car left while
                 // it was up), and starting then would mirror into nothing.
                 if (launchedForAutoStart && !CarConnectionWatcher.isProjecting(this)) {
-                    finish()
+                    closeAfterAutoStart()
                     return@registerForActivityResult
                 }
                 ScreenMirrorService.start(this, result.resultCode, data)
                 showRunning()
                 // Launched from the watcher: get out of the way once capture is running.
-                if (launchedForAutoStart) finish()
+                if (launchedForAutoStart) closeAfterAutoStart()
             } else {
                 updateButtons()
                 statusView.setText(R.string.status_declined)
@@ -358,6 +358,9 @@ class MainActivity : AppCompatActivity() {
 
         // The phone UI being in front means someone is using the phone: bring the brightness
         // back (and let it dim again after the timeout) or restore a leftover dim on the way out.
+        // Re-read the checkbox first: the car launcher can toggle dimming while this screen is in
+        // the background, and the card must not show a stale state when it comes back.
+        dimScreenView.isChecked = Settings.dimScreen(this)
         if (CarConnectionWatcher.isProjecting(this)) {
             if (dimScreenView.isChecked) {
                 ScreenDimmer.onConnected(this)
@@ -437,16 +440,36 @@ class MainActivity : AppCompatActivity() {
         if (!CarConnectionWatcher.isProjecting(this)) {
             // A launch that waited behind the keyguard until after the car left.
             intent.removeExtra(EXTRA_AUTO_START)
-            if (!ScreenMirrorService.isRunning) finish()
+            if (!ScreenMirrorService.isRunning) closeAfterAutoStart()
             return
         }
         launchedForAutoStart = true
         intent.removeExtra(EXTRA_AUTO_START)
         if (ScreenMirrorService.isRunning) {
-            finish()
+            closeAfterAutoStart()
         } else {
             requestProjection()
         }
+    }
+
+    /**
+     * A repeated auto-start launch (the watcher retries until this screen reports in) lands here
+     * because the screen is `singleTask`. Treat it exactly like a fresh one instead of stacking a
+     * second copy that would later pop back in front of the apps opened by the mirror.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        maybeAutoStart()
+    }
+
+    /**
+     * Leaves the phone UI for the app the mirror is about to show. The whole task is removed, not
+     * only finished, so MyCar cannot resurface on top of the auto-started apps when it is no longer
+     * wanted.
+     */
+    private fun closeAfterAutoStart() {
+        finishAndRemoveTask()
     }
 
     /** Whether the capture consent prompt could actually be shown and answered right now. */

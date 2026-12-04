@@ -37,16 +37,17 @@ class LauncherGeometryTest {
     // region capacity
 
     @Test
-    fun `with no apps the strip still keeps expand and rotate`() {
+    fun `with no apps the strip still keeps expand, rotate and dim`() {
         val layout = collapsed(appCount = 0)
 
-        // 1000 / 78 = 12 cells fit; two are actions, so ten app cells could be shown.
-        assertEquals(10, layout.appCapacity)
+        // 1000 / 78 = 12 cells fit; three are actions, so nine app cells could be shown.
+        assertEquals(9, layout.appCapacity)
         assertEquals(0, layout.shownApps)
         assertFalse(layout.overflow)
-        assertEquals(2, layout.cells.size)
+        assertEquals(3, layout.cells.size)
         assertTrue(layout.cells.any { it.action == LauncherGeometry.Action.EXPAND })
         assertTrue(layout.cells.any { it.action == LauncherGeometry.Action.ROTATE })
+        assertTrue(layout.cells.any { it.action == LauncherGeometry.Action.DIM })
     }
 
     @Test
@@ -64,8 +65,8 @@ class LauncherGeometryTest {
     fun `many apps are capped to what fits and never drawn outside the strip`() {
         val layout = collapsed(appCount = 20)
 
-        assertEquals(10, layout.appCapacity)
-        assertEquals(10, layout.shownApps)
+        assertEquals(9, layout.appCapacity)
+        assertEquals(9, layout.shownApps)
         assertTrue(layout.overflow)
         assertEquals(12, layout.cells.size)
         for (cell in layout.cells) {
@@ -81,9 +82,9 @@ class LauncherGeometryTest {
     fun `the right column has its own capacity from the surface height`() {
         val layout = collapsed(appCount = 20, atBottom = false)
 
-        // 600 / 78 = 7 cells fit; minus expand and rotate leaves five.
-        assertEquals(5, layout.appCapacity)
-        assertEquals(5, layout.shownApps)
+        // 600 / 78 = 7 cells fit; minus expand, rotate and dim leaves four.
+        assertEquals(4, layout.appCapacity)
+        assertEquals(4, layout.shownApps)
         assertTrue(layout.overflow)
         assertEquals(7, layout.cells.size)
     }
@@ -100,9 +101,9 @@ class LauncherGeometryTest {
         val stripApps = apps(strip).map { it.appIndex }.toSet()
         val panelApps = apps(panel).map { it.appIndex }.toSet()
 
-        assertEquals((0 until 10).toSet(), stripApps)
+        assertEquals((0 until 9).toSet(), stripApps)
         assertEquals((0 until 20).toSet(), panelApps)
-        assertTrue(panelApps - stripApps == (10 until 20).toSet())
+        assertTrue(panelApps - stripApps == (9 until 20).toSet())
     }
 
     @Test
@@ -221,6 +222,7 @@ class LauncherGeometryTest {
         val interaction = LauncherInteraction(
             launchApp = { launched = it },
             rotate = { rotations++ },
+            dim = {},
         )
 
         // Open with the strip's expand cell.
@@ -247,7 +249,7 @@ class LauncherGeometryTest {
     fun `the expand cell toggles the panel closed`() {
         val strip = collapsed(appCount = 20)
         val panel = expanded(appCount = 20)
-        val interaction = LauncherInteraction(launchApp = {}, rotate = {})
+        val interaction = LauncherInteraction(launchApp = {}, rotate = {}, dim = {})
         val expand = cell(strip, LauncherGeometry.Action.EXPAND).rect
 
         interaction.tap(
@@ -266,7 +268,7 @@ class LauncherGeometryTest {
         val strip = collapsed(appCount = 20)
         val panel = expanded(appCount = 20)
         var launched = -1
-        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {})
+        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {}, dim = {})
         interaction.tap(
             LauncherGeometry.tapAt(
                 strip, panel, interaction.expanded,
@@ -291,7 +293,7 @@ class LauncherGeometryTest {
         val strip = collapsed(appCount = 20)
         val panel = expanded(appCount = 20)
         var launched = -1
-        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {})
+        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {}, dim = {})
         interaction.tap(
             LauncherGeometry.tapAt(
                 strip, panel, interaction.expanded,
@@ -313,7 +315,7 @@ class LauncherGeometryTest {
         val strip = collapsed(appCount = 20)
         val panel = expanded(appCount = 20)
         var rotations = 0
-        val interaction = LauncherInteraction(launchApp = {}, rotate = { rotations++ })
+        val interaction = LauncherInteraction(launchApp = {}, rotate = { rotations++ }, dim = {})
         interaction.tap(
             LauncherGeometry.tapAt(
                 strip, panel, interaction.expanded,
@@ -337,7 +339,7 @@ class LauncherGeometryTest {
         val strip = collapsed(appCount = 20)
         val panel = expanded(appCount = 20)
         var launched = -1
-        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {})
+        val interaction = LauncherInteraction(launchApp = { launched = it }, rotate = {}, dim = {})
 
         val appCell = apps(strip).first { it.appIndex == 3 }
         val tap = LauncherGeometry.tapAt(
@@ -347,6 +349,66 @@ class LauncherGeometryTest {
         interaction.tap(tap)
 
         assertEquals(3, launched)
+        assertFalse(interaction.expanded)
+    }
+
+    @Test
+    fun `the dim action sits on the strip and in the panel's corner band`() {
+        val strip = collapsed(appCount = 20)
+        val panel = expanded(appCount = 20)
+
+        assertTrue(strip.cells.any { it.action == LauncherGeometry.Action.DIM })
+        val dim = cell(panel, LauncherGeometry.Action.DIM).rect
+        assertEquals(panel.panel.right - 2f * 78f, dim.right, 0.01f)
+        assertEquals(panel.panel.top, dim.top, 0.01f)
+    }
+
+    @Test
+    fun `the panel dim action toggles without collapsing`() {
+        val strip = collapsed(appCount = 20)
+        val panel = expanded(appCount = 20)
+        var dims = 0
+        val interaction = LauncherInteraction(launchApp = {}, rotate = {}, dim = { dims++ })
+        interaction.tap(
+            LauncherGeometry.tapAt(
+                strip, panel, interaction.expanded,
+                cell(strip, LauncherGeometry.Action.EXPAND).rect.centerX,
+                cell(strip, LauncherGeometry.Action.EXPAND).rect.centerY,
+            ),
+        )
+
+        val dim = cell(panel, LauncherGeometry.Action.DIM).rect
+        val tap = LauncherGeometry.tapAt(
+            strip, panel, interaction.expanded, dim.centerX, dim.centerY,
+        )
+        assertEquals(LauncherGeometry.Tap.Kind.DIM, tap.kind)
+        interaction.tap(tap)
+
+        assertEquals(1, dims)
+        assertTrue(interaction.expanded)
+    }
+
+    @Test
+    fun `a collapsed strip dim tap toggles without launching`() {
+        val strip = collapsed(appCount = 20)
+        val panel = expanded(appCount = 20)
+        var dims = 0
+        var launched = -1
+        val interaction = LauncherInteraction(
+            launchApp = { launched = it },
+            rotate = {},
+            dim = { dims++ },
+        )
+
+        val dim = cell(strip, LauncherGeometry.Action.DIM).rect
+        val tap = LauncherGeometry.tapAt(
+            strip, panel, interaction.expanded, dim.centerX, dim.centerY,
+        )
+        assertEquals(LauncherGeometry.Tap.Kind.DIM, tap.kind)
+        interaction.tap(tap)
+
+        assertEquals(1, dims)
+        assertEquals(-1, launched)
         assertFalse(interaction.expanded)
     }
 

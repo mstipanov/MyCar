@@ -20,7 +20,10 @@ import androidx.core.content.ContextCompat
 import com.example.mycar.R
 import com.example.mycar.RotationLock
 import com.example.mycar.ScaleMode
+import com.example.mycar.ScreenDimmer
 import com.example.mycar.Settings
+import com.example.mycar.WriteSettings
+import com.example.mycar.auto.CarConnectionWatcher
 import com.example.mycar.capture.FrameStore
 import com.example.mycar.launch.QuickLaunch
 import com.example.mycar.touch.PanController
@@ -48,9 +51,10 @@ import com.example.mycar.touch.TouchInjectorService
  *
  * The icon-only quick launch strip gets its own space: a column on the right normally, or a row
  * along the bottom while a media/assistant panel is open. The mirror is fitted into what is left,
- * so the strip never covers it. When the chosen apps no longer fit in the strip, an expand action
- * opens a temporary grid over the mirror; choosing an app (or closing the panel) brings the whole
- * mirror back.
+ * so the strip never covers it. The strip also carries rotate and screen-dimming toggles (a moon
+ * while dimming is on, a sun while it is off), so both can be changed from the car. When the
+ * chosen apps no longer fit in the strip, an expand action opens a temporary grid over the mirror
+ * with all of them; choosing an app (or closing the panel) brings the whole mirror back.
  */
 class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
 
@@ -94,6 +98,14 @@ class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
         ContextCompat.getDrawable(context, R.drawable.ic_launcher_collapse)?.let { rasterize(it) }
     }
 
+    /** Screen-dimming toggle: a moon while dimming is on, a sun while it is off. */
+    private val dimOnIcon: Bitmap? by lazy {
+        ContextCompat.getDrawable(context, R.drawable.ic_dim_on)?.let { rasterize(it) }
+    }
+    private val dimOffIcon: Bitmap? by lazy {
+        ContextCompat.getDrawable(context, R.drawable.ic_dim_off)?.let { rasterize(it) }
+    }
+
     /** Apps shown by the launcher, refreshed only when the launcher settings change. */
     private var launcherApps: List<LauncherApp> = emptyList()
     private var launcherAppsGeneration = -1L
@@ -107,6 +119,7 @@ class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
             launcherApps.getOrNull(index)?.let { QuickLaunch.open(context, it.packageName) }
         },
         rotate = { rotateScreen() },
+        dim = { toggleDimming() },
     )
 
     /**
@@ -538,6 +551,31 @@ class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
         }
     }
 
+    /**
+     * Enables or disables "Dim the phone screen while Android Auto is connected" from the car.
+     * Enabling dims the phone right away; disabling gives the brightness back immediately. The
+     * dimming is restored by [CarConnectionWatcher] on disconnect, so make sure that watcher is
+     * running when the option is switched on from here.
+     */
+    private fun toggleDimming() {
+        val enable = !Settings.dimScreen(context)
+        Settings.setDimScreen(context, enable)
+        Log.i(TAG, "dim tapped; dimming = $enable")
+        if (enable) {
+            // Same access the phone UI asks for; without it nothing can change the brightness.
+            if (!WriteSettings.isAllowed(context)) {
+                runCatching { context.startActivity(WriteSettings.permissionIntent(context)) }
+                    .onFailure { Log.w(TAG, "Could not open the write-settings screen", it) }
+            }
+            // The watcher is what restores the brightness when the car goes away. It is normally
+            // already up (auto-start or close-on-disconnect), but turning dimming on here must not
+            // depend on either of those.
+            runCatching { CarConnectionWatcher.start(context) }
+                .onFailure { Log.w(TAG, "Could not start the connection watcher", it) }
+        }
+        ScreenDimmer.onSettingChanged(context)
+    }
+
     /** Rasterizes a vector drawable to a square bitmap for the strip. */
     private fun rasterize(drawable: Drawable): Bitmap {
         val bitmap = Bitmap.createBitmap(ACTION_ICON_PX, ACTION_ICON_PX, Bitmap.Config.ARGB_8888)
@@ -680,6 +718,7 @@ class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
     private fun iconFor(cell: LauncherGeometry.Cell): Bitmap? = when (cell.action) {
         LauncherGeometry.Action.EXPAND -> if (launcher.expanded) collapseIcon else expandIcon
         LauncherGeometry.Action.ROTATE -> rotateIcon
+        LauncherGeometry.Action.DIM -> if (Settings.dimScreen(context)) dimOnIcon else dimOffIcon
         LauncherGeometry.Action.CLOSE -> collapseIcon
         null -> launcherApps.getOrNull(cell.appIndex)?.icon
     }

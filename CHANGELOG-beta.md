@@ -3,6 +3,10 @@
 Beta builds ship features before they reach the stable channel. The app is the same package, so
 installing a beta replaces the stable build on your phone.
 
+## 1.51-beta2
+- Fixed MyCar coming back to the phone's foreground after the apps set under "Open apps when mirroring starts" were opened: the phone screen now leaves for good, so the chosen app stays in front
+- The car quick launcher now has a screen-dimming button: a moon dims the phone (same as "Dim the phone screen while Android Auto is connected"), a sun turns dimming off and gives the brightness back
+
 ## 1.51-beta1
 - New "Dim the phone screen while Android Auto is connected" option: the phone drops to the minimum brightness in the car and restores your own brightness and auto-brightness setting when Android Auto disconnects
 - Touching the phone while it is dimmed brings the brightness back, and it dims again after 10 seconds without touches. Needs "Modify system settings"; touch detection needs the MyCar accessibility service

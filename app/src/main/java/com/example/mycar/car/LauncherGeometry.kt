@@ -10,11 +10,12 @@ import kotlin.math.min
  *
  * Two layouts describe the launcher:
  * - [collapsedLayout]: the strip that is carved out of the mirror. It has room for
- *   [CollapsedLayout.appCapacity] app cells plus the action cells (expand and rotate); apps that do
- *   not fit are not drawn outside the screen and are only reachable from the expanded panel.
- * - [expandedLayout]: a temporary panel over the mirror with every app in a grid, plus rotate and
- *   close cells in the panel's top-right corner. The strip keeps its thickness while this is open,
- *   so closing the panel does not move the mirror.
+ *   [CollapsedLayout.appCapacity] app cells plus the action cells (expand, rotate and dim); apps
+ *   that do not fit are not drawn outside the screen and are only reachable from the expanded
+ *   panel.
+ * - [expandedLayout]: a temporary panel over the mirror with every app in a grid, plus rotate, dim
+ *   and close cells in the panel's top-right corner. The strip keeps its thickness while this is
+ *   open, so closing the panel does not move the mirror.
  *
  * Sizes are surface pixels. [thickness] is the strip thickness, which is also the minimum cell edge
  * (and therefore the minimum icon cell size).
@@ -44,7 +45,7 @@ object LauncherGeometry {
     }
 
     /** A built-in launcher action. Apps have `action == null` and a non-negative [Cell.appIndex]. */
-    enum class Action { EXPAND, ROTATE, CLOSE }
+    enum class Action { EXPAND, ROTATE, DIM, CLOSE }
 
     /** One tappable cell in either layout. */
     data class Cell(
@@ -81,14 +82,14 @@ object LauncherGeometry {
 
     /** What a tap resolved to. [Kind.NONE] means it belongs to the mirror, not the launcher. */
     data class Tap(val kind: Kind, val appIndex: Int = Cell.NO_APP) {
-        enum class Kind { NONE, APP, EXPAND, ROTATE, CLOSE, COLLAPSE }
+        enum class Kind { NONE, APP, EXPAND, ROTATE, DIM, CLOSE, COLLAPSE }
     }
 
     /**
      * The collapsed strip: a right-hand column, or a bottom row when a host panel is open. Apps are
-     * centred in the space before the action block; rotate stays at the far end with expand next to
-     * it. When the strip is too short for every app the extra apps are simply not laid out — the
-     * panel is what makes them reachable.
+     * centred in the space before the action block; rotate stays at the far end, with dim and
+     * expand toward the apps. When the strip is too short for every app the extra apps are simply
+     * not laid out — the panel is what makes them reachable.
      */
     fun collapsedLayout(
         area: Rect,
@@ -108,8 +109,10 @@ object LauncherGeometry {
             floor(length / thickness).toInt()
         }
 
-        // Expand is always the first action kept; rotate joins it when there is room for both.
+        // Expand is always the first action kept, then rotate, then dim, as room allows. Without
+        // expand the overflow apps would be unreachable, so it wins the last remaining slot.
         val actionCount = when {
+            slots >= 3 -> 3
             slots >= 2 -> 2
             slots >= 1 -> 1
             else -> 0
@@ -138,7 +141,21 @@ object LauncherGeometry {
         }
 
         if (atBottom) {
-            if (actionCount == 2) {
+            if (actionCount == 3) {
+                // Rotate outermost, dim beside it, expand nearest the apps.
+                cells += Cell(
+                    Rect(strip.right - thickness, strip.top, strip.right, strip.bottom),
+                    action = Action.ROTATE,
+                )
+                cells += Cell(
+                    Rect(strip.right - 2f * thickness, strip.top, strip.right - thickness, strip.bottom),
+                    action = Action.DIM,
+                )
+                cells += Cell(
+                    Rect(strip.right - 3f * thickness, strip.top, strip.right - 2f * thickness, strip.bottom),
+                    action = Action.EXPAND,
+                )
+            } else if (actionCount == 2) {
                 // Rotate outermost, expand immediately beside it.
                 cells += Cell(
                     Rect(strip.right - thickness, strip.top, strip.right, strip.bottom),
@@ -155,7 +172,21 @@ object LauncherGeometry {
                 )
             }
         } else {
-            if (actionCount == 2) {
+            if (actionCount == 3) {
+                // Rotate bottom-most, dim above it, expand above that.
+                cells += Cell(
+                    Rect(strip.left, strip.bottom - thickness, strip.right, strip.bottom),
+                    action = Action.ROTATE,
+                )
+                cells += Cell(
+                    Rect(strip.left, strip.bottom - 2f * thickness, strip.right, strip.bottom - thickness),
+                    action = Action.DIM,
+                )
+                cells += Cell(
+                    Rect(strip.left, strip.bottom - 3f * thickness, strip.right, strip.bottom - 2f * thickness),
+                    action = Action.EXPAND,
+                )
+            } else if (actionCount == 2) {
                 // Rotate bottom-most, expand immediately above it.
                 cells += Cell(
                     Rect(strip.left, strip.bottom - thickness, strip.right, strip.bottom),
@@ -184,10 +215,10 @@ object LauncherGeometry {
 
     /**
      * The expanded panel over the mirror. The panel is the mirror area (the strip is left alone),
-     * with a top band for close/rotate in its top-right corner. The grid fills a column (bottom
-     * strip: rows grow upward) or a row (right strip: columns grow leftward) at the strip's edge.
-     * Columns are capped at [MAX_COLUMNS] so a typical head unit gets 4-6 across; more columns are
-     * only used when that is the only way to fit every app at the minimum cell size.
+     * with a top band for rotate, dim and close in its top-right corner. The grid fills a column
+     * (bottom strip: rows grow upward) or a row (right strip: columns grow leftward) at the strip's
+     * edge. Columns are capped at [MAX_COLUMNS] so a typical head unit gets 4-6 across; more
+     * columns are only used when that is the only way to fit every app at the minimum cell size.
      */
     fun expandedLayout(
         area: Rect,
@@ -203,7 +234,7 @@ object LauncherGeometry {
         val actionBand = thickness.coerceAtMost(panel.height)
         val grid = Rect(panel.left, panel.top + actionBand, panel.right, panel.bottom)
 
-        val actions = ArrayList<Cell>(2)
+        val actions = ArrayList<Cell>(3)
         if (panel.width >= thickness && panel.height >= thickness) {
             actions += Cell(
                 Rect(panel.right - thickness, panel.top, panel.right, panel.top + thickness),
@@ -213,6 +244,12 @@ object LauncherGeometry {
                 actions += Cell(
                     Rect(panel.right - 2f * thickness, panel.top, panel.right - thickness, panel.top + thickness),
                     action = Action.CLOSE,
+                )
+            }
+            if (panel.width >= 3f * thickness) {
+                actions += Cell(
+                    Rect(panel.right - 3f * thickness, panel.top, panel.right - 2f * thickness, panel.top + thickness),
+                    action = Action.DIM,
                 )
             }
         }
@@ -310,6 +347,7 @@ object LauncherGeometry {
         appIndex >= 0 -> Tap(Tap.Kind.APP, appIndex)
         action == Action.EXPAND -> Tap(Tap.Kind.EXPAND)
         action == Action.ROTATE -> Tap(Tap.Kind.ROTATE)
+        action == Action.DIM -> Tap(Tap.Kind.DIM)
         action == Action.CLOSE -> Tap(Tap.Kind.CLOSE)
         else -> Tap(Tap.Kind.NONE)
     }
@@ -325,6 +363,7 @@ object LauncherGeometry {
 class LauncherInteraction(
     private val launchApp: (Int) -> Unit,
     private val rotate: () -> Unit,
+    private val dim: () -> Unit,
 ) {
     var expanded: Boolean = false
         private set
@@ -340,6 +379,7 @@ class LauncherInteraction(
                 launchApp(tap.appIndex)
             }
             LauncherGeometry.Tap.Kind.ROTATE -> rotate()
+            LauncherGeometry.Tap.Kind.DIM -> dim()
             LauncherGeometry.Tap.Kind.EXPAND -> expanded = !expanded
             LauncherGeometry.Tap.Kind.CLOSE,
             LauncherGeometry.Tap.Kind.COLLAPSE,

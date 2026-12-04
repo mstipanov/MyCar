@@ -54,7 +54,7 @@
     <string name="touch_control_enabled">Touch control is enabled</string>
 
     <string name="quick_launch">Show the quick launch menu on the car screen</string>
-    <string name="quick_launch_hint">Always shown on the car screen as a strip of icons — on the right, or along the bottom while a media panel is open. Opening an app needs "Display over other apps"; the rotate button needs "Modify system settings".</string>
+    <string name="quick_launch_hint">Always shown on the car screen as a strip of icons — on the right, or along the bottom while a media panel is open. Opening an app needs "Display over other apps"; the rotate and screen-dimming buttons need "Modify system settings".</string>
     <string name="manage_launcher_apps">Choose launcher apps</string>
     <string name="manage_launcher_apps_count">Launcher apps: %1$d</string>
     <string name="add_launcher_app">Add app</string>

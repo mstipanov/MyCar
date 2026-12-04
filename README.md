@@ -204,7 +204,9 @@ long as *Display over other apps* is granted (see [Hands-free start](#hands-free
   bottom turns the phone between portrait and landscape (needs *Modify system settings*). Whether
   that orientation is held is decided by *Lock the screen to landscape while mirroring*: with the
   lock on it stays locked for the session; with it off, auto-rotate (or the user's own fixed
-  orientation) comes straight back after the turn.
+  orientation) comes straight back after the turn. A screen-dimming button next to it toggles the
+  dimming option: a moon turns it on and dims the phone, a sun turns it off and restores the
+  brightness (also needs *Modify system settings*).
 * **Choose launcher apps** — pick which apps the strip shows and organise their order with up/down
   arrows (Google Maps and YouTube by default, plus the rotate button). Changes appear on the car
   launcher immediately.

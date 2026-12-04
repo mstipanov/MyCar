@@ -89,10 +89,13 @@
                 android:name="androidx.car.app.minCarApiLevel"
                 android:value="1" />
 
-        <!-- Phone-side UI: where the MediaProjection consent prompt is triggered. -->
+        <!-- Phone-side UI: where the MediaProjection consent prompt is triggered. singleTask keeps
+             the watcher's retries from stacking duplicate screens: a repeated auto-start launch
+             reuses this instance instead of leaving another copy to surface later. -->
         <activity
                 android:name=".MainActivity"
-                android:exported="true">
+                android:exported="true"
+                android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

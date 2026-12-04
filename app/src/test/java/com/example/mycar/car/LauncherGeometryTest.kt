@@ -40,8 +40,8 @@ class LauncherGeometryTest {
     fun `with no apps the strip still keeps expand, rotate and dim`() {
         val layout = collapsed(appCount = 0)
 
-        // 1000 / 78 = 12 cells fit; three are actions, so nine app cells could be shown.
-        assertEquals(9, layout.appCapacity)
+        // 1000 / 78 = 12 cells fit; the three compact actions take two cells, so ten app cells.
+        assertEquals(10, layout.appCapacity)
         assertEquals(0, layout.shownApps)
         assertFalse(layout.overflow)
         assertEquals(3, layout.cells.size)
@@ -65,10 +65,10 @@ class LauncherGeometryTest {
     fun `many apps are capped to what fits and never drawn outside the strip`() {
         val layout = collapsed(appCount = 20)
 
-        assertEquals(9, layout.appCapacity)
-        assertEquals(9, layout.shownApps)
+        assertEquals(10, layout.appCapacity)
+        assertEquals(10, layout.shownApps)
         assertTrue(layout.overflow)
-        assertEquals(12, layout.cells.size)
+        assertEquals(13, layout.cells.size)
         for (cell in layout.cells) {
             val rect = cell.rect
             assertTrue(rect.left >= layout.strip.left)
@@ -79,14 +79,26 @@ class LauncherGeometryTest {
     }
 
     @Test
+    fun `the three actions share two slots and are each shorter than an app cell`() {
+        val layout = collapsed(appCount = 20)
+        val actions = layout.cells.filter { it.action != null }
+
+        assertEquals(3, actions.size)
+        assertEquals(2f * thickness, actions.sumOf { it.rect.width.toDouble() }.toFloat(), 0.01f)
+        assertTrue(actions.all { it.rect.width < thickness })
+        // The app cells keep their full size; only the action block became shorter.
+        assertTrue(apps(layout).all { it.rect.width == thickness })
+    }
+
+    @Test
     fun `the right column has its own capacity from the surface height`() {
         val layout = collapsed(appCount = 20, atBottom = false)
 
-        // 600 / 78 = 7 cells fit; minus expand, rotate and dim leaves four.
-        assertEquals(4, layout.appCapacity)
-        assertEquals(4, layout.shownApps)
+        // 600 / 78 = 7 cells fit; the three compact actions take two cells, leaving five.
+        assertEquals(5, layout.appCapacity)
+        assertEquals(5, layout.shownApps)
         assertTrue(layout.overflow)
-        assertEquals(7, layout.cells.size)
+        assertEquals(8, layout.cells.size)
     }
 
     // endregion
@@ -101,9 +113,9 @@ class LauncherGeometryTest {
         val stripApps = apps(strip).map { it.appIndex }.toSet()
         val panelApps = apps(panel).map { it.appIndex }.toSet()
 
-        assertEquals((0 until 9).toSet(), stripApps)
+        assertEquals((0 until 10).toSet(), stripApps)
         assertEquals((0 until 20).toSet(), panelApps)
-        assertTrue(panelApps - stripApps == (9 until 20).toSet())
+        assertTrue(panelApps - stripApps == (10 until 20).toSet())
     }
 
     @Test

@@ -702,7 +702,8 @@ class MirrorSurfaceCallback(private val context: Context) : SurfaceCallback {
             val cx = cellScratch.centerX()
             val cy = cellScratch.centerY()
             if (cell.action != null) {
-                canvas.drawCircle(cx, cy, iconSize * 0.62f, actionPaint)
+                // Keep the grey disc the size of an app icon instead of almost a whole cell.
+                canvas.drawCircle(cx, cy, iconSize * 0.5f, actionPaint)
             }
             val icon = iconFor(cell) ?: continue
             iconScratch.set(

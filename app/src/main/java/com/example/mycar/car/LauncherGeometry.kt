@@ -28,6 +28,14 @@ object LauncherGeometry {
     /** Expanded cells may grow, but only to this multiple of the strip thickness. */
     const val MAX_CELL_FACTOR = 2f
 
+    /**
+     * How much strip length one action cell takes, as a fraction of the thickness. The three
+     * actions fit into two thicknesses instead of three, which frees exactly one whole slot for
+     * another app. Each action icon is then almost the size of an app icon, rather than a full
+     * cell with a much larger grey disc around it.
+     */
+    const val ACTION_CELL_FACTOR = 2f / 3f
+
     /** One rectangle in surface pixels. */
     data class Rect(
         val left: Float,
@@ -117,12 +125,20 @@ object LauncherGeometry {
             slots >= 1 -> 1
             else -> 0
         }
-        val appCapacity = (slots - actionCount).coerceAtLeast(0)
+        // Actions are packed into [ACTION_CELL_FACTOR] of a slot each, so the whole block is
+        // shorter than the number of actions and one more app cell fits in the strip.
+        val actionCell = thickness * ACTION_CELL_FACTOR
+        val actionLength = actionCell * actionCount
+        val appCapacity = if (thickness <= 0f) {
+            0
+        } else {
+            floor((length - actionLength).coerceAtLeast(0f) / thickness).toInt()
+        }
         val shownApps = appCount.coerceIn(0, appCapacity)
         val actionsStart = if (atBottom) {
-            strip.right - actionCount * thickness
+            strip.right - actionLength
         } else {
-            strip.bottom - actionCount * thickness
+            strip.bottom - actionLength
         }
         val appRegionStart = if (atBottom) strip.left else strip.top
         val appRegionLength = (actionsStart - appRegionStart).coerceAtLeast(0f)
@@ -144,30 +160,30 @@ object LauncherGeometry {
             if (actionCount == 3) {
                 // Rotate outermost, dim beside it, expand nearest the apps.
                 cells += Cell(
-                    Rect(strip.right - thickness, strip.top, strip.right, strip.bottom),
+                    Rect(strip.right - actionCell, strip.top, strip.right, strip.bottom),
                     action = Action.ROTATE,
                 )
                 cells += Cell(
-                    Rect(strip.right - 2f * thickness, strip.top, strip.right - thickness, strip.bottom),
+                    Rect(strip.right - 2f * actionCell, strip.top, strip.right - actionCell, strip.bottom),
                     action = Action.DIM,
                 )
                 cells += Cell(
-                    Rect(strip.right - 3f * thickness, strip.top, strip.right - 2f * thickness, strip.bottom),
+                    Rect(strip.right - 3f * actionCell, strip.top, strip.right - 2f * actionCell, strip.bottom),
                     action = Action.EXPAND,
                 )
             } else if (actionCount == 2) {
                 // Rotate outermost, expand immediately beside it.
                 cells += Cell(
-                    Rect(strip.right - thickness, strip.top, strip.right, strip.bottom),
+                    Rect(strip.right - actionCell, strip.top, strip.right, strip.bottom),
                     action = Action.ROTATE,
                 )
                 cells += Cell(
-                    Rect(strip.right - 2f * thickness, strip.top, strip.right - thickness, strip.bottom),
+                    Rect(strip.right - 2f * actionCell, strip.top, strip.right - actionCell, strip.bottom),
                     action = Action.EXPAND,
                 )
             } else if (actionCount == 1) {
                 cells += Cell(
-                    Rect(strip.right - thickness, strip.top, strip.right, strip.bottom),
+                    Rect(strip.right - actionCell, strip.top, strip.right, strip.bottom),
                     action = Action.EXPAND,
                 )
             }
@@ -175,30 +191,30 @@ object LauncherGeometry {
             if (actionCount == 3) {
                 // Rotate bottom-most, dim above it, expand above that.
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - thickness, strip.right, strip.bottom),
+                    Rect(strip.left, strip.bottom - actionCell, strip.right, strip.bottom),
                     action = Action.ROTATE,
                 )
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - 2f * thickness, strip.right, strip.bottom - thickness),
+                    Rect(strip.left, strip.bottom - 2f * actionCell, strip.right, strip.bottom - actionCell),
                     action = Action.DIM,
                 )
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - 3f * thickness, strip.right, strip.bottom - 2f * thickness),
+                    Rect(strip.left, strip.bottom - 3f * actionCell, strip.right, strip.bottom - 2f * actionCell),
                     action = Action.EXPAND,
                 )
             } else if (actionCount == 2) {
                 // Rotate bottom-most, expand immediately above it.
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - thickness, strip.right, strip.bottom),
+                    Rect(strip.left, strip.bottom - actionCell, strip.right, strip.bottom),
                     action = Action.ROTATE,
                 )
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - 2f * thickness, strip.right, strip.bottom - thickness),
+                    Rect(strip.left, strip.bottom - 2f * actionCell, strip.right, strip.bottom - actionCell),
                     action = Action.EXPAND,
                 )
             } else if (actionCount == 1) {
                 cells += Cell(
-                    Rect(strip.left, strip.bottom - thickness, strip.right, strip.bottom),
+                    Rect(strip.left, strip.bottom - actionCell, strip.right, strip.bottom),
                     action = Action.EXPAND,
                 )
             }

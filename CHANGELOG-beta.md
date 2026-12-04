@@ -3,6 +3,9 @@
 Beta builds ship features before they reach the stable channel. The app is the same package, so
 installing a beta replaces the stable build on your phone.
 
+## 1.51-beta3
+- The grey rotate, dim and expand buttons on the car quick launcher are now the size of the app icons and packed closer together, so one more app fits in the strip
+
 ## 1.51-beta2
 - Fixed MyCar coming back to the phone's foreground after the apps set under "Open apps when mirroring starts" were opened: the phone screen now leaves for good, so the chosen app stays in front
 - The car quick launcher now has a screen-dimming button: a moon dims the phone (same as "Dim the phone screen while Android Auto is connected"), a sun turns dimming off and gives the brightness back

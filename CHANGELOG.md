@@ -1,5 +1,10 @@
 # MyCar
 
+## 1.51
+- New "Dim the phone screen while Android Auto is connected" option: the phone drops to the minimum brightness in the car and restores your own brightness and auto-brightness setting when Android Auto disconnects
+- Touching the phone while it is dimmed brings the brightness back, and it dims again after 10 seconds without touches; the car quick launcher also has moon/sun buttons for dimming
+- The car quick launcher's rotate, dim and expand buttons are now the size of the app icons and packed closer together, so one more app fits in the strip
+
 ## 1.50
 - The car rotate button now only turns the screen; "Lock the screen to landscape while mirroring" decides whether that orientation is held. With the lock off, auto-rotate comes straight back after the turn
 
